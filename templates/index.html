@@ -1,0 +1,689 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCR + Görsel Analiz</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(45deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 40px;
+        }
+
+        .upload-section {
+            background: #f8f9ff;
+            border: 3px dashed #4facfe;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+        }
+
+        .upload-section:hover {
+            border-color: #00f2fe;
+            background: #f0f7ff;
+        }
+
+        .upload-section.dragover {
+            border-color: #00f2fe;
+            background: #e6f3ff;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            color: #4facfe;
+            margin-bottom: 20px;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .file-input-btn {
+            background: linear-gradient(45deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .file-input-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(79, 172, 254, 0.3);
+        }
+
+        .analysis-controls {
+            display: none;
+            background: #f0f7ff;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+
+        .analysis-type {
+            margin-bottom: 20px;
+        }
+
+        .analysis-type label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .analysis-type select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            background: white;
+        }
+
+        .analyze-btn {
+            background: linear-gradient(45deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+
+        .analyze-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(255, 107, 107, 0.3);
+        }
+
+        .analyze-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .file-info {
+            background: #e8f5e8;
+            border-left: 5px solid #4caf50;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .results-section {
+            display: none;
+            margin-top: 30px;
+        }
+
+        .result-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            border-left: 5px solid #4facfe;
+        }
+
+        .result-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .result-content {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #4facfe;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 5px solid #f44336;
+            margin: 20px 0;
+        }
+
+        .success {
+            background: #e8f5e8;
+            color: #2e7d32;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 5px solid #4caf50;
+            margin: 20px 0;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-item {
+            background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            display: block;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .upload-section {
+                padding: 20px;
+            }
+        }
+    </style>
+    <!-- PWA -->
+    <link rel="icon" type="image/svg+xml" href="static/icon-192.svg">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4facfe">
+    <link rel="apple-touch-icon" href="static/icon-192.svg">
+    <meta name="application-name" content="OCR Analiz">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="OCR Analiz">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 OCR + Görsel Analiz</h1>
+            <p>Resimlerden metin çıkarma ve yapay zeka ile analiz</p>
+        </div>
+
+        <div class="main-content">
+            <!-- Dosya Yükleme -->
+            <div class="upload-section" id="uploadSection">
+                <div class="upload-icon">📁</div>
+                <h3>Dosya Seçin veya Sürükleyin</h3>
+                <p>PNG, JPG, JPEG, BMP, TIFF, WEBP, MPO, HEIC, PDF, DOCX, TXT</p>
+                <div class="file-input-wrapper">
+                    <input type="file" id="fileInput" class="file-input" 
+                           accept=".png,.jpg,.jpeg,.bmp,.tiff,.webp,.mpo,.heic,.pdf,.docx,.txt">
+                    <button class="file-input-btn">Dosya Seç</button>
+                </div>
+            </div>
+
+            <!-- Dosya Bilgisi -->
+            <div id="fileInfo" class="file-info" style="display: none;"></div>
+
+            <!-- Analiz Kontrolları -->
+            <div class="analysis-controls" id="analysisControls">
+                <button class="analyze-btn" id="analyzeBtn">🚀 Otomatik Analiz Başlat</button>
+                <p style="text-align: center; margin-top: 15px; color: #666;">
+                    📋 Metin varsa çıkarılacak, yoksa görsel analiz yapılacak
+                </p>
+            </div>
+
+            <!-- Yükleniyor -->
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Analiz yapılıyor, lütfen bekleyin...</p>
+            </div>
+
+            <!-- Sonuçlar -->
+            <div class="results-section" id="resultsSection">
+                <!-- İstatistikler -->
+                <div class="stats" id="stats" style="display: none;"></div>
+
+                <!-- OCR Sonucu -->
+                <div class="result-card" id="ocrResult" style="display: none;">
+                    <div class="result-title">
+                        📝 OCR Sonucu
+                        <span id="ocrConfidence"></span>
+                    </div>
+                    <div class="result-content" id="ocrContent"></div>
+                </div>
+
+                <!-- AI Analizi -->
+                <div class="result-card" id="aiResult" style="display: none;">
+                    <div class="result-title">
+                        🤖 AI Analizi
+                        <span id="aiModel"></span>
+                    </div>
+                    <div class="result-content" id="aiContent"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.pathname.startsWith('/ocr-analiz') ? '/ocr-analiz' : '';
+        const fileInput = document.getElementById('fileInput');
+        const uploadSection = document.getElementById('uploadSection');
+        const fileInfo = document.getElementById('fileInfo');
+        const analysisControls = document.getElementById('analysisControls');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loading = document.getElementById('loading');
+        const resultsSection = document.getElementById('resultsSection');
+        
+        let currentFile = null;
+
+        // Dosya seçimi
+        document.querySelector('.file-input-btn').addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', handleFileSelect);
+
+        // Drag & Drop
+        uploadSection.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        });
+
+        uploadSection.addEventListener('dragleave', () => {
+            uploadSection.classList.remove('dragover');
+        });
+
+        uploadSection.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        async function handleFile(file) {
+            try {
+                showMessage('Dosya yükleniyor...', 'info');
+                
+                const formData = new FormData();
+                formData.append('file', file);
+
+                const response = await fetch(API_BASE + '/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    currentFile = {
+                        filename: result.filename,
+                        filepath: result.filepath,
+                        originalName: file.name,
+                        size: file.size,
+                        type: file.type,
+                        preview: result.preview,
+                        fileType: result.file_type
+                    };
+
+                    showFileInfo(currentFile);
+                    analysisControls.style.display = 'block';
+                    showMessage('Dosya başarıyla yüklendi!', 'success');
+                } else {
+                    showMessage(result.error, 'error');
+                }
+            } catch (error) {
+                showMessage('Dosya yükleme hatası: ' + error.message, 'error');
+            }
+        }
+
+        function showFileInfo(file) {
+            let previewHtml = '';
+            
+            // Ön izleme oluştur
+            if (file.preview) {
+                if (file.fileType && ['png', 'jpg', 'jpeg', 'bmp', 'tiff', 'webp', 'mpo', 'heic'].includes(file.fileType)) {
+                    // Resim ön izlemesi
+                    previewHtml = `
+                        <div style="margin: 15px 0; text-align: center;">
+                            <h5>🖼️ Ön İzleme</h5>
+                            <img src="${file.preview}" alt="Ön izleme" style="max-width: 100%; max-height: 300px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);" />
+                        </div>
+                    `;
+                } else if (file.fileType === 'txt') {
+                    // Metin ön izlemesi
+                    previewHtml = `
+                        <div style="margin: 15px 0;">
+                            <h5>📝 Metin Ön İzleme</h5>
+                            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; max-height: 150px; overflow-y: auto; font-family: monospace; border-left: 4px solid #007bff;">
+                                ${file.preview.replace(/\n/g, '<br>').replace(/ /g, '&nbsp;')}
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+            
+            fileInfo.innerHTML = `
+                <h4>📄 Dosya Bilgileri</h4>
+                <p><strong>Dosya:</strong> ${file.originalName}</p>
+                <p><strong>Boyut:</strong> ${formatFileSize(file.size)}</p>
+                <p><strong>Tür:</strong> ${file.type || 'Bilinmiyor'}</p>
+                ${previewHtml}
+            `;
+            fileInfo.style.display = 'block';
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Analiz başlat
+        analyzeBtn.addEventListener('click', async () => {
+            if (!currentFile) {
+                showMessage('Önce bir dosya yükleyin!', 'error');
+                return;
+            }
+
+            try {
+                analyzeBtn.disabled = true;
+                loading.style.display = 'block';
+                resultsSection.style.display = 'none';
+
+                // Otomatik analiz - türü backend'de belirlenecek
+                const response = await fetch(API_BASE + '/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        filename: currentFile.filename,
+                        analysis_type: 'otomatik'  // Backend'de karar verilecek
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    displayResults(result);
+                    showMessage('Analiz tamamlandı!', 'success');
+                } else {
+                    showMessage(result.error, 'error');
+                }
+            } catch (error) {
+                showMessage('Analiz hatası: ' + error.message, 'error');
+            } finally {
+                analyzeBtn.disabled = false;
+                loading.style.display = 'none';
+            }
+        });
+
+        function displayResults(result) {
+            resultsSection.style.display = 'block';
+
+            // Analiz kararını göster
+            if (result.analysis_decision) {
+                showMessage(result.analysis_decision, 'info');
+            }
+
+            // İstatistikler
+            if (result.analysis_mode) {
+                const stats = document.getElementById('stats');
+                stats.innerHTML = `
+                    <div class="stat-item">
+                        <span class="stat-value">${result.analysis_mode === 'metin' ? '📝' : '🖼️'}</span>
+                        <span class="stat-label">${result.analysis_mode === 'metin' ? 'Metin Analizi' : 'Görsel Analizi'}</span>
+                    </div>
+                `;
+                stats.style.display = 'grid';
+            }
+
+            // OCR Sonucu (sadece metin varsa göster)
+            if (result.ocr && result.ocr.text && result.analysis_mode === 'metin') {
+                const ocrResult = document.getElementById('ocrResult');
+                const ocrContent = document.getElementById('ocrContent');
+                const ocrConfidence = document.getElementById('ocrConfidence');
+                
+                ocrContent.textContent = result.ocr.text;
+                ocrConfidence.textContent = `(Güven: ${result.ocr.confidence?.toFixed(1) || '0'}%)`;
+                ocrResult.style.display = 'block';
+            }
+
+            // AI Analizi
+            if (result.ai) {
+                const aiResult = document.getElementById('aiResult');
+                const aiContent = document.getElementById('aiContent');
+                const aiModel = document.getElementById('aiModel');
+                
+                let content = '';
+                
+                // Türkçe çeviri varsa onu göster, yoksa İngilizce orijinali
+                if (result.ai.analysis_tr && result.ai.analysis_tr.trim()) {
+                    content = result.ai.analysis_tr;
+                    
+                    // İngilizce orijinali de ekle (katlanabilir)
+                    content += '\n\n--- İngilizce Orijinal (Detaylar) ---\n';
+                    content += result.ai.analysis;
+                } else {
+                    content = result.ai.analysis;
+                }
+                
+                aiContent.textContent = content;
+                aiModel.textContent = `(Model: ${result.ai.model})`;
+                aiResult.style.display = 'block';
+            }
+
+            // Metin dosyası için
+            if (result.text) {
+                const ocrResult = document.getElementById('ocrResult');
+                const ocrContent = document.getElementById('ocrContent');
+                ocrContent.textContent = result.text;
+                document.querySelector('#ocrResult .result-title').textContent = '📄 Dosya İçeriği';
+                ocrResult.style.display = 'block';
+            }
+        }
+
+        function showMessage(message, type) {
+            // Önceki mesajları temizle
+            document.querySelectorAll('.error, .success, .info').forEach(el => el.remove());
+
+            const messageDiv = document.createElement('div');
+            if (type === 'error') {
+                messageDiv.className = 'error';
+            } else if (type === 'info') {
+                messageDiv.className = 'success';
+                messageDiv.style.background = '#e3f2fd';
+                messageDiv.style.color = '#1565c0';
+                messageDiv.style.borderLeftColor = '#2196f3';
+            } else {
+                messageDiv.className = 'success';
+            }
+            messageDiv.innerHTML = message;
+
+            // analysisControls'den sonra ekle
+            analysisControls.parentNode.insertBefore(messageDiv, analysisControls.nextSibling);
+
+            // 8 saniye sonra kaldır (info mesajları için daha uzun süre)
+            setTimeout(() => {
+                messageDiv.remove();
+            }, type === 'info' ? 8000 : 5000);
+        }
+    </script>
+
+    <script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js')
+                .then(r => console.log('[PWA] SW aktif:', r.scope))
+                .catch(e => console.warn('[PWA] SW hatasi:', e));
+        });
+    }
+    </script>
+
+<!-- PWA Install Banner -->
+<div id="pwa-install-banner" style="
+    display:none; position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+    background:rgba(20,20,30,0.96); color:#fff; border-radius:16px;
+    padding:14px 22px; box-shadow:0 8px 32px rgba(0,0,0,0.45);
+    z-index:99999; align-items:center; gap:14px;
+    font-family:-apple-system,system-ui,sans-serif; font-size:15px;
+    backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.12);
+    max-width:92vw; white-space:nowrap;">
+  <span style="font-size:22px">📲</span>
+  <span>Bu uygulamayı yükle</span>
+  <button id="pwa-install-btn" style="
+      background:linear-gradient(135deg,#667eea,#764ba2); color:#fff;
+      border:none; border-radius:10px; padding:8px 18px; font-size:14px;
+      font-weight:600; cursor:pointer; white-space:nowrap;">
+    Yükle
+  </button>
+  <button id="pwa-install-close" style="
+      background:rgba(255,255,255,0.15); color:#fff; border:none;
+      border-radius:8px; padding:8px 12px; font-size:13px; cursor:pointer;">
+    ✕
+  </button>
+</div>
+<script>
+(function(){
+  const DISMISSED_KEY = 'pwa_install_dismissed';
+  let deferredPrompt = null;
+  const banner = document.getElementById('pwa-install-banner');
+  const installBtn = document.getElementById('pwa-install-btn');
+  const closeBtn = document.getElementById('pwa-install-close');
+
+  // Zaten yuklu mu?
+  if (window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true) return;
+
+  // Daha once kapatildiysa gosterme
+  if (sessionStorage.getItem(DISMISSED_KEY)) return;
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    banner.style.display = 'flex';
+  });
+
+  installBtn.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    banner.style.display = 'none';
+    if (outcome === 'accepted') sessionStorage.setItem(DISMISSED_KEY, '1');
+  });
+
+  closeBtn.addEventListener('click', () => {
+    banner.style.display = 'none';
+    sessionStorage.setItem(DISMISSED_KEY, '1');
+  });
+
+  window.addEventListener('appinstalled', () => {
+    banner.style.display = 'none';
+  });
+})();
+</script>
+
+</body>
+</html>
